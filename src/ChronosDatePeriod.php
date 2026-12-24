@@ -16,6 +16,7 @@ namespace Cake\Chronos;
 
 use DateInterval;
 use DatePeriod;
+use DateTimeImmutable;
 use InvalidArgumentException;
 use Iterator;
 
@@ -53,18 +54,29 @@ class ChronosDatePeriod implements Iterator
     /**
      * Check if a DateInterval is effectively zero.
      *
+     * Relative intervals such as `1 weekday` or `next monday` have no value in any
+     * of the unit properties, so they are applied to a date to see if they advance it.
+     *
      * @param \DateInterval $interval The interval to check.
      * @return bool True if the interval is zero.
      */
     protected static function isZeroInterval(DateInterval $interval): bool
     {
-        return $interval->y === 0
-            && $interval->m === 0
-            && $interval->d === 0
-            && $interval->h === 0
-            && $interval->i === 0
-            && $interval->s === 0
-            && (int)($interval->f * 1_000_000) === 0;
+        $hasUnits = $interval->y !== 0
+            || $interval->m !== 0
+            || $interval->d !== 0
+            || $interval->h !== 0
+            || $interval->i !== 0
+            || $interval->s !== 0
+            || (int)($interval->f * 1_000_000) !== 0;
+        if ($hasUnits) {
+            return false;
+        }
+
+        // Compare the second step, as `monday` moves to a monday once and then stays there.
+        $date = (new DateTimeImmutable('2025-01-01 00:00:00 UTC'))->add($interval);
+
+        return $date == $date->add($interval);
     }
 
     /**

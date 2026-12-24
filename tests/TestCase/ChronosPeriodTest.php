@@ -20,6 +20,7 @@ use DateInterval;
 use DatePeriod;
 use DateTime;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ChronosPeriodTest extends TestCase
 {
@@ -61,5 +62,48 @@ class ChronosPeriodTest extends TestCase
             new DateTime('2025-01-02'),
         );
         new ChronosPeriod($period);
+    }
+
+    /**
+     * @return array<string, array{string, list<string>}>
+     */
+    public static function relativeIntervalProvider(): array
+    {
+        return [
+            'weekday' => ['1 weekday', ['2025-01-03', '2025-01-06', '2025-01-07']],
+            'multiple weekdays' => ['2 weekdays', ['2025-01-03', '2025-01-07', '2025-01-09']],
+            'next monday' => ['next monday', ['2025-01-03', '2025-01-06', '2025-01-13']],
+        ];
+    }
+
+    #[DataProvider('relativeIntervalProvider')]
+    public function testRelativeInterval(string $interval, array $expected): void
+    {
+        $period = new ChronosPeriod(new DatePeriod(
+            new DateTime('2025-01-03'),
+            DateInterval::createFromDateString($interval),
+            2,
+        ));
+
+        $output = [];
+        foreach ($period as $value) {
+            $output[] = $value->format('Y-m-d');
+        }
+        $this->assertSame($expected, $output);
+    }
+
+    /**
+     * `monday` moves to a monday once and never advances after that.
+     */
+    public function testRelativeIntervalThatStopsAdvancingThrowsException(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cannot create a period with a zero interval');
+
+        new ChronosPeriod(new DatePeriod(
+            new DateTime('2025-01-03'),
+            DateInterval::createFromDateString('monday'),
+            new DateTime('2025-02-01'),
+        ));
     }
 }
